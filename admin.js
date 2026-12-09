@@ -1,7 +1,7 @@
 /* =====================================================================
    admin.js - Modo ADMIN do app de OS ("Ver como líder")
    ---------------------------------------------------------------------
-   Quem estiver na lista ADMINS (login do app) ganha, no Painel Principal,
+   Quem entra com PERFIL = ADMIN (coluna E da aba LOGIN) ganha, no Painel Principal,
    o botão "VER COMO LÍDER". Ao escolher um líder, o app passa a trabalhar
    com o crachá dele: Gestão de OS, Abertura, Apontamento, Relatórios...
    tudo como se o próprio líder tivesse entrado (ver e também agir).
@@ -10,41 +10,15 @@
    O login do admin NÃO é trocado: se fechar a aba, ou clicar em
    "Voltar ao meu perfil", volta a ser o admin.
 
-   Para incluir/retirar um admin: edite só a lista ADMINS abaixo (o login
-   é o valor da coluna LOGIN da aba LOGIN da planilha).
+   Para incluir/retirar um admin: escreva ou apague ADMIN na coluna E (PERFIL)
+   da aba LOGIN. Quem decide é o servidor (o perfil vem junto com o passe no login).
    ===================================================================== */
 (function () {
   'use strict';
 
-  var ADMINS = [
-    '53883',  // Tarcisio
-    '65207',  // Cesar
-    '54438',  // Wellington
-    '67095',  // Kaique
-    '64695',  // Pamela
-    '64578',  // Bruna   (precisa de uma linha na aba LOGIN)
-    '64955'   // Juliana (precisa de uma linha na aba LOGIN)
-  ];
-
-  // Líderes conhecidos (aba LOGIN em 05/11/2026). Ao abrir a lista, o app
-  // também busca no servidor os líderes que já têm OS e junta aqui.
-  var LIDERES_BASE = [
-    '66896-HELOÍSA SANTANA FERREIRA', '30307-PEDRO CARLOS DOMINGOS', '34468-MAURICIO PIRANI PEREIRA',
-    '35427-AIRTON DE ALMEIDA COSTA', '35784-RODRIGO PEREIRA PRATES', '45955-ANTONIO DE OLIVEIRA FILHO',
-    '49767-ELIVELTON CABRAL DOS SANTOS', '49817-JEAN PEREIRA DE LIMA', '50379-MARCOS DA SILVA BENTO',
-    '54250-ANTONIO REGINALDO RUFINO DA SILVA', '62954-FABIO LUIZ RODRIGUES REIS BOSCHETO',
-    '64235-WILSON ANTONIO RODRIGUES', '64738-FRANCISCO DE SOUZA DA SILVA', '65207-CESAR',
-    '65208-JOAO WILLIE GALERA CASTILHO', '65215-LUCAS MARIN GONCALVES', '65401-JARDEL ROMAO',
-    '66028-EDISON CARLOS MOLINARI JUNIOR', '66076-JOHN VITOR SOUZA VIANA', '66081-BRUNO DA SILVA ARAUJO',
-    '66329-BRUNO PARDINI VIEIRA', '66513-DIOGO ARCHANJO', '66514-ALEX RODRIGUES LOBO',
-    '66541-TIAGO SILVA RODRIGUES', '66570-PAULO CESAR TOMASIO', '66576-REGINALDO DE LIMA MIRANDA',
-    '66672-ANTONIO CARLOS MARINO', '66796-MARINA APARECIDA DE BARROS', '67573-MARIA APARECIDA DE BARROS',
-    '68034-MATHEUS MALDONADO'
-  ];
-
   var CHAVE_SESSAO = 'admin_ver_como';
   var admin = null;            // { cracha, nome } do admin logado
-  var lideres = {};            // cracha -> nome completo "30307-NOME"
+  var lideres = {};            // cracha -> nome completo "30307-NOME" (vem do servidor: buscar_lideres)
   var buscouServidor = false;
 var atuandoComo = null;      // líder que o admin está representando agora (ou null)
 
@@ -57,12 +31,10 @@ var atuandoComo = null;      // líder que o admin está representando agora (ou
   function limpo(nome, cracha) {
     return String(nome || cracha).replace(new RegExp('^' + cracha + '\\s*-\\s*', 'i'), '').trim();
   }
-  function ehAdmin(cracha) { return ADMINS.indexOf(String(cracha || '').trim()) >= 0; }
-
-  LIDERES_BASE.forEach(function (n) {
-    var m = /^(\d+)\s*-/.exec(n);
-    if (m) lideres[m[1]] = n.trim();
-  });
+  // Admin = quem entrou com PERFIL ADMIN (o servidor manda no login e confere de novo a cada pedido)
+  function ehAdmin() {
+    try { return localStorage.getItem('perfil') === 'ADMIN'; } catch (e) { return false; }
+  }
 
   /* ---------- estilo ---------- */
   var css = document.createElement('style');
@@ -174,18 +146,17 @@ var atuandoComo = null;      // líder que o admin está representando agora (ou
   }
   document.getElementById('admin-busca').oninput = desenharLista;
 
-  // junta os líderes que já têm OS no servidor (uma vez por abertura da página)
+  // a lista de líderes vem do servidor (aba LOGIN), uma vez por abertura da página
   function buscarLideresNoServidor() {
     if (buscouServidor || typeof APPSCRIPT_URL === 'undefined' || !navigator.onLine) return;
     buscouServidor = true;
-    fetch(APPSCRIPT_URL + '?action=buscar_todas_os').then(function (r) { return r.json(); }).then(function (res) {
-      var lista = (res && (res.dados || res.lista)) || [];
-      lista.forEach(function (os) {
-        var nome = String(os.solicitante_nome || os.solicitante || '').trim();
-        var c = String(os.solicitante_cracha || '').trim();
-        if (!c) { var m = /^(\d+)\s*-/.exec(nome); c = m ? m[1] : ''; }
-        if (!c || !/^\d+$/.test(c)) return;
-        if (!lideres[c]) lideres[c] = /^\d+\s*-/.test(nome) ? nome : (c + '-' + nome);
+    fetch(APPSCRIPT_URL + '?action=buscar_lideres').then(function (r) { return r.json(); }).then(function (res) {
+      var lista = (res && res.dados) || [];
+      lista.forEach(function (l) {
+        var c = String(l.cracha || '').trim();
+        var nome = String(l.nome || '').trim();
+        if (!c) return;
+        lideres[c] = /^\d+\s*-/.test(nome) ? nome : (c + '-' + nome);
       });
       if (modal.style.display === 'flex') desenharLista();
     }).catch(function () { buscouServidor = false; });
@@ -211,7 +182,7 @@ var atuandoComo = null;      // líder que o admin está representando agora (ou
     b.type = 'button';
     b.className = 'btn btn-outline';
     b.style.cssText = 'padding:1rem;font-size:1rem;border-color:#dc2626;color:#dc2626';
-    b.textContent = '👥 VER COMO LÍDER (ADMIN)';
+    b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-users"></use></svg> VER COMO LÍDER (ADMIN)';   // ícone do index.html
     b.onclick = abrirSeletor;
     coluna.insertBefore(b, coluna.firstChild);
   }
@@ -226,7 +197,7 @@ var atuandoComo = null;      // líder que o admin está representando agora (ou
         em nome de qual líder e em que dia e hora.
      Vale também para o que ficou na fila offline e foi enviado depois.
      ===================================================================== */
-  var ACOES_SEM_RASTRO = ['salvar_reporte', 'salvar_token', 'validar_login', 'init'];
+  var ACOES_SEM_RASTRO = ['salvar_reporte', 'salvar_token', 'validar_login', 'init', 'entrar', 'sair', 'alterar_senha'];
 
   function agoraBR() {
     return new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
