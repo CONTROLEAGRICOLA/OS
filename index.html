@@ -2053,6 +2053,31 @@
             font-size: 0.98rem;
         }
 
+        .prog-sem-lista {
+            border: 2px dashed var(--border-color);
+            border-radius: 16px;
+            padding: 0.9rem;
+            text-align: center;
+            margin-bottom: 0.75rem;
+        }
+
+        .prog-sem-lista p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 0.6rem;
+        }
+
+        .prog-sem-lista b {
+            color: var(--text-main);
+        }
+
+        .prog-sem-lista .btn {
+            width: 100%;
+            min-height: 54px;
+            font-size: 1rem;
+            font-weight: 700;
+        }
+
         .prog-rodape #prog-a-mao,
         .prog-rodape #prog-det-abrir {
             flex-basis: 100%;
@@ -3830,6 +3855,7 @@
         function prepararFormulario() {
             modoVisualizacao = false;
             areaProgramada = {};
+            abertaPelaLista = false;
             carreadorAjustado = null;   // o carreador começa proporcional
             marcarPEA(false);           // o PEA começa opcional (o apontamento decide depois)
             setFormFieldsDisabled(false);
@@ -3998,7 +4024,9 @@
         }
 
         // ---------- Programação da semana: o SIM abre a lista das ordens programadas do líder ----------
-        let ordensProgramadas = [];   // as ordens que estão na lista agora
+        let ordensProgramadas = [];   // as ordens que estão na lista agora (só dos centros de custo que usam a lista)
+        let ccsComListaApp = null;    // ['250301', ...]: centros de custo que usam a lista (null = não sei: sem internet e nada guardado)
+        let abertaPelaLista = false;  // a abertura que está no formulário veio do ABRIR ESTA OS?
 
         async function abrirListaProgramacao() {
             document.getElementById('prog-modal').style.display = 'none';
@@ -4009,6 +4037,7 @@
             nota.innerText = '';
             document.getElementById('prog-resumo').innerHTML = '';
             document.getElementById('prog-a-mao').style.display = 'none';
+            ccsComListaApp = null;
 
             // Busca no servidor; sem internet, usa a última lista guardada no celular
             const chave = 'programacao_' + solicitanteCracha;
@@ -4034,12 +4063,26 @@
             document.getElementById('prog-lista-sub').innerText = dados.enviadaEm
                 ? `Enviada em ${new Date(dados.enviadaEm).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} · escolha a ordem que vai abrir`
                 : 'Escolha a ordem que você vai abrir';
-            ordensProgramadas = dados.ordens || [];
+            // Só as ordens dos centros de custo que usam a lista (o painel liga e desliga cada centro de custo).
+            // Servidor antigo (sem usaLista) mostra tudo, como antes.
+            ccsComListaApp = Array.isArray(dados.ccsComLista) ? dados.ccsComLista.map(String) : null;
+            ordensProgramadas = (dados.ordens || []).filter(o => o.usaLista !== false);
+
+            // Nenhuma ordem para este líder: segue do jeito antigo (SIM e formulário em branco)
+            if (!ordensProgramadas.length) {
+                programadaAMao();
+                return;
+            }
             desenharResumoProgramacao();
-            lista.innerHTML = ordensProgramadas.length
-                ? ordensProgramadas.map(cartaoProgramada).join('')
-                : '<p class="prog-vazio">Nenhuma ordem programada para você nesta semana.</p>';
+            lista.innerHTML = ordensProgramadas.map(cartaoProgramada).join('')
+                + `<div class="prog-sem-lista">
+                    <p>A OS é de um centro de custo que <b>não usa a lista</b>?</p>
+                    <button type="button" class="btn btn-outline" onclick="programadaAMao()">${icone('pencil')} PREENCHER SEM A LISTA</button>
+                </div>`;
         }
+
+        // Código do centro de custo: "250301-TRATOS CANA PLANTA" → "250301"
+        function codigoDoCC(cc) { return String(cc || '').split('-')[0].trim(); }
 
         // Um cartão por ordem (operação + fazenda + centro de custo); talhão já aberto por alguém sai da conta
         // "EM PROCESSO DE COLHEITA" → "em colheita · ordem de corte aberta" (outro status aparece como veio)
@@ -4210,7 +4253,8 @@
             mostrarJustificativa();
         }
 
-        // Sem internet e sem lista guardada: segue como programada, com o formulário em branco
+        // Segue como programada, com o formulário em branco: sem internet e sem lista guardada,
+        // nenhuma ordem na lista, ou "PREENCHER SEM A LISTA" (centro de custo que não usa a lista)
         function programadaAMao() {
             document.getElementById('prog-lista-modal').style.display = 'none';
             respostaProgramacao('SIM');
@@ -4222,6 +4266,7 @@
             document.getElementById('prog-lista-modal').style.display = 'none';
             document.getElementById('prog-detalhe-modal').style.display = 'none';
             respostaProgramacao('SIM');
+            abertaPelaLista = true;
             preencherComProgramada(ordem);
         }
 
@@ -4302,6 +4347,7 @@
             }
             programacaoStatus = resp;
             areaProgramada = {};   // ABRIR ESTA OS preenche de novo logo depois
+            abertaPelaLista = false;
             mostrarStatusProgramacao(resp);
             document.getElementById('prog-modal').style.display = 'none';
             document.getElementById('main-app').style.display = 'block';
@@ -4838,6 +4884,16 @@
 
             const ccVal = document.getElementById('centro-custo').value, opVal = document.getElementById('operacao').value;
             if (!ccVal || !opVal) { alert("FALTAM DADOS: Selecione o Centro de Custo e Operação."); return; }
+
+            // Centro de custo que usa a lista: OS programada sai da lista (ABRIR ESTA OS).
+            // Aberta à mão nesse centro de custo é quebra de programação: NÃO com a justificativa.
+            if (modoOperacaoSelecionado === 'LANCAMENTO' && !isEditandoRejeitada && programacaoStatus === 'SIM'
+                && !abertaPelaLista && ccsComListaApp && ccsComListaApp.includes(codigoDoCC(ccVal))) {
+                alert(`O centro de custo ${codigoDoCC(ccVal)} usa a lista da programação.\n\n`
+                    + 'Se a OS está programada, volte e escolha a ordem na lista (ABRIR ESTA OS).\n'
+                    + 'Se ela não está na lista, volte, responda NÃO e escreva a justificativa.');
+                return;
+            }
             if (equipamentosSelecionados.length === 0) { alert("FALTAM DADOS: Adicione ao menos um Equipamento."); return; }
 
             const usaInsumo = operacaoUsaInsumo();
