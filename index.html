@@ -4084,6 +4084,19 @@
         // Código do centro de custo: "250301-TRATOS CANA PLANTA" → "250301"
         function codigoDoCC(cc) { return String(cc || '').split('-')[0].trim(); }
 
+        // Equipamentos da programação (09/12): "35020 6115J" → "35020" (o número da frota identifica o equipamento)
+        function frotaDe(nome) { return (String(nome || '').match(/^\s*(\d+)/) || [])[1] || ''; }
+
+        // O equipamento no cadastro do app: pelo nome igual; se não, pelo número da frota (se só um tiver esse número)
+        function equipamentoDoCadastro(nome) {
+            const limpo = t => String(t || '').trim().toUpperCase().replace(/\s+/g, ' ');
+            const exato = dbEquipamentos.find(e => limpo(e.nome) === limpo(nome));
+            if (exato) return exato;
+            const frota = frotaDe(nome);
+            const mesmos = frota ? dbEquipamentos.filter(e => frotaDe(e.nome) === frota) : [];
+            return mesmos.length === 1 ? mesmos[0] : null;
+        }
+
         // Um cartão por ordem (operação + fazenda + centro de custo); talhão já aberto por alguém sai da conta
         // "EM PROCESSO DE COLHEITA" → "em colheita · ordem de corte aberta" (outro status aparece como veio)
         function textoDoStatus(status) {
@@ -4144,6 +4157,12 @@
                 ? o.insumos.map(x => `<div class="pc-ins${x.foraDaFaixa ? ' fora' : ''}"><span>${x.foraDaFaixa ? icone('triangle-alert') + ' ' : ''}${esc(x.insumo)}</span><b>${String(x.dose).replace('.', ',')} ${esc(x.unidade)}</b></div>`).join('')
                 : '<div class="pc-ins vazio">Sem recomendação de insumo</div>';
             const fora = o.insumos.filter(x => x.foraDaFaixa).map(x => esc(x.insumo));
+            // Equipamentos: "35020 6115J" vira a etiqueta "35020 · 6115J"
+            const equipamentos = (o.equipamentos || []).map(e => {
+                const frota = frotaDe(e.nome);
+                return frota ? `<span class="pc-chip">${esc(frota)} <small>${esc(e.nome.slice(e.nome.indexOf(frota) + frota.length).trim())}</small></span>`
+                    : `<span class="pc-chip">${esc(e.nome)}</span>`;
+            }).join('');
             const quem = [...new Set(fechados.flatMap(x => x.quem.split(', ')))].map(esc).join(', ');
             const textoAberta = fechados.length === o.talhoes.length ? 'Já aberta'
                 : `${fechados.length > 1 ? 'Talhões' : 'Talhão'} ${fechados.map(x => esc(x.t.talhao)).join(', ')} já ${fechados.length > 1 ? 'abertos' : 'aberto'}`;
@@ -4163,6 +4182,7 @@
                 <div class="pc-chips">${etiquetas}</div>
                 <div class="pc-rot">Insumos</div>
                 ${insumos}
+                ${equipamentos ? `<div class="pc-rot">Equipamentos</div><div class="pc-chips">${equipamentos}</div>` : ''}
                 ${fora.length ? `<div class="prog-fora">${icone('triangle-alert')} Dose fora da faixa: ${fora.join(', ')}</div>` : ''}
                 ${colhendo.length ? `<div class="prog-colheita">${icone('wheat')} ${colhendo.length > 1 ? 'Talhões' : 'Talhão'} ${colhendo.map(x => esc(x.t.talhao)).join(', ')}: ${esc(textoDoStatus(colhendo[0].t.status))}</div>` : ''}
                 ${textoParcial}
@@ -4216,6 +4236,16 @@
                 </div>`;
             }).join('') : '<p class="prog-cinza">Sem recomendação de insumo</p>';
 
+            // Equipamentos: como estão no cadastro do app (o que vai para a OS); fora do cadastro, o líder escolhe à mão
+            const equipamentos = (o.equipamentos || []).length ? o.equipamentos.map(e => {
+                const cad = equipamentoDoCadastro(e.nome);
+                return `<div class="prog-item">
+                    <div class="prog-item-nome">${esc(cad ? cad.nome : e.nome)}${cad ? ` <small>${esc(cad.propriedade || 'PRÓPRIO')}</small>` : ''}</div>
+                    <div class="prog-item-nums"><span>C.C <b>${esc((cad && cad.colB) || e.colB || '-')}</b></span></div>
+                    ${cad ? '' : `<div class="prog-item-faixa prog-aviso">${icone('triangle-alert')} Não está no cadastro do app: escolha à mão</div>`}
+                </div>`;
+            }).join('') : '<p class="prog-cinza">Sem equipamento na programação</p>';
+
             document.getElementById('prog-detalhe').innerHTML = `
                 <div class="prog-det-seq">${o.seq}ª da programação</div>
                 <div class="prog-det-faz">${esc(o.fazenda)}</div>
@@ -4229,7 +4259,9 @@
                 <div class="prog-lin prog-lin-cab"><span>Talhão</span><span class="num">A realizar</span><span class="num">Do talhão</span></div>
                 ${talhoes}
                 <div class="prog-det-tit">Insumos</div>
-                ${insumos}`;
+                ${insumos}
+                <div class="prog-det-tit">Equipamentos</div>
+                ${equipamentos}`;
 
             document.getElementById('prog-det-abrir').style.display = livres.length ? 'block' : 'none';
             document.getElementById('prog-lista-modal').style.display = 'none';
@@ -4323,6 +4355,17 @@
                     adicionarLinhaProdutoComDados(x.cod, ref ? ref.desc : x.insumo, ref ? ref.un : x.unidade, x.dose, '');
                 });
                 document.querySelectorAll('.prod-dose').forEach(inp => inp.dispatchEvent(new Event('input')));
+            }
+
+            // Equipamentos da programação, como estão no cadastro do app (o líder pode tirar e pôr outros)
+            if ((o.equipamentos || []).length) {
+                equipamentosSelecionados = [];
+                o.equipamentos.forEach(e => {
+                    const cad = equipamentoDoCadastro(e.nome);
+                    if (!cad) { faltou.push(`o equipamento ${e.nome}`); return; }
+                    if (!equipamentosSelecionados.some(x => x.nome === cad.nome)) equipamentosSelecionados.push(cad);
+                });
+                renderizerEquipamentos();
             }
 
             renderizerTalhoesSelecionados();   // redesenha com as etiquetas "Programado"
@@ -4697,7 +4740,7 @@
             if (!val) { listFrota.style.display = 'none'; return; }
             dbEquipamentos.filter(e => e.nome.toLowerCase().includes(val)).forEach(e => {
                 const div = document.createElement('div'); div.className = 'autocomplete-item';
-                div.innerHTML = `<strong>${e.nome}</strong> | C.C: ${e.colB || '-'}`;
+                div.innerHTML = `<strong>${esc(e.nome)}</strong> | C.C: ${esc(e.colB || '-')}`;
                 div.onclick = () => {
                     if (!equipamentosSelecionados.some(x => x.nome === e.nome)) equipamentosSelecionados.push(e);
                     renderizerEquipamentos(); inputFrota.value = ''; listFrota.style.display = 'none';
@@ -4716,8 +4759,8 @@
             equipamentosSelecionados.forEach((e, i) => {
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td><strong>${e.nome}</strong> (${e.propriedade || 'PRÓPRIO'})</td>
-                    <td data-label="C.C Equipamento"><span style="color: var(--accent); font-weight: 600;">${e.colB || '-'}</span></td>
+                    <td><strong>${esc(e.nome)}</strong> (${esc(e.propriedade || 'PRÓPRIO')})</td>
+                    <td data-label="C.C Equipamento"><span style="color: var(--accent); font-weight: 600;">${esc(e.colB || '-')}</span></td>
                     <td style="text-align: center;">
                         <button type="button" class="btn btn-danger" style="padding: 2px 8px;" onclick="equipamentosSelecionados.splice(${i},1);renderizerEquipamentos();">×</button>
                     </td>
