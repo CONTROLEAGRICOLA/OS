@@ -1842,6 +1842,20 @@
             min-width: 0;
         }
 
+        /* Selo da programação no cartão (14/12): "AÉREA", "FERTIRRIGAÇÃO" (tratos não tem) */
+        .pc-programa {
+            display: inline-block;
+            margin-bottom: 4px;
+            padding: 2px 8px;
+            border: 1px solid rgba(120, 170, 255, 0.45);
+            border-radius: 999px;
+            background: rgba(80, 140, 255, 0.14);
+            color: #9CC2FF;
+            font-size: 0.68rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+        }
+
         .pc .prog-op {
             font-size: 0.86rem;
             line-height: 1.3;
@@ -2684,7 +2698,7 @@
             </div>
             <div id="justificativa-box" style="display: none; margin-top: 1.5rem; text-align: left;">
                 <div class="form-group">
-                    <label>Informe a Justificativa (Obrigatório):</label>
+                    <label id="justificativa-label">Informe a Justificativa (Obrigatório):</label>
                     <textarea id="justificativa-texto" rows="3"
                         placeholder="Escreva o motivo da quebra de programação..."></textarea>
                 </div>
@@ -2835,7 +2849,7 @@
                 </div>
                 <div class="grid grid-2">
                     <div class="form-group">
-                        <label>Fazenda / Descrição (F.A)</label>
+                        <label data-campo="fazenda">Fazenda / Descrição (F.A)</label>
                         <input type="text" id="fundo-input" placeholder="Digite o código ou nome..." autocomplete="off">
                         <div id="fundo-autocomplete" class="autocomplete-list"></div>
                     </div>
@@ -2843,7 +2857,7 @@
                             placeholder="Automático" style="font-weight: 700; color: var(--accent);"></div>
                 </div>
                 <div class="form-group" style="margin-top: 1rem;" id="group-digitar-talhoes">
-                    <label>Digitar Talhões (Ex: 1-9, 12, 15) — inclua 6666 para ratear o carreador</label>
+                    <label data-campo="talhoes">Digitar Talhões (Ex: 1-9, 12, 15) — inclua 6666 para ratear o carreador</label>
                     <input type="text" id="talhoes-range-input" placeholder="Ex: 1-4, 8, 6666" autocomplete="off">
                     <div id="aviso-talhoes" class="aviso-talhoes" style="display: none;"></div>
                 </div>
@@ -2855,7 +2869,7 @@
                     <div class="form-group"><label>Área Total Somada (ha)</label><input type="number" id="area-total"
                             readonly value="0.00" style="font-weight: 700; color: var(--accent);"></div>
                     <div class="form-group">
-                        <label>Data de Execução</label>
+                        <label data-campo="data">Data de Execução</label>
                         <input type="text" id="data-execucao" placeholder="Selecione o período (Início e Fim)...">
                     </div>
                 </div>
@@ -2864,15 +2878,19 @@
             <div class="section">
                 <div class="section-title">Recursos (C.C. e Equipamentos)</div>
                 <div class="grid grid-2">
-                    <div class="form-group"><label>Centro de Custo</label><select id="centro-custo">
+                    <div class="form-group"><label data-campo="centro_custo">Centro de Custo</label><select id="centro-custo">
                             <option value="">Aguardando...</option>
                         </select></div>
-                    <div class="form-group"><label>Operação</label><select id="operacao">
+                    <div class="form-group"><label data-campo="operacao">Operação</label><select id="operacao">
                             <option value="">Selecione o Centro de Custo</option>
                         </select></div>
                 </div>
+                <div class="form-group" id="box-vazao" style="margin-top: 1rem; display: none;">
+                    <label id="vazao-label" for="vazao-input">Vazão (L/ha) - Obrigatório</label>
+                    <input type="text" id="vazao-input" inputmode="decimal" autocomplete="off" placeholder="Ex.: 150">
+                </div>
                 <div class="form-group" style="margin-top: 1rem;">
-                    <label>Buscar Equipamentos / Frota</label>
+                    <label data-campo="equipamentos">Buscar Equipamentos / Frota</label>
                     <input type="text" id="frota-input" placeholder="Digite para buscar e adicionar..."
                         autocomplete="off">
                     <div id="frota-autocomplete" class="autocomplete-list" style="position: relative;"></div>
@@ -2893,7 +2911,7 @@
             </div>
 
             <div class="section" id="secao-insumos">
-                <div class="section-title">Insumos Aplicados</div>
+                <div class="section-title" data-campo="insumos">Insumos Aplicados</div>
                 <div class="table-responsive" style="overflow-x: visible;">
                     <table id="produtos-table">
                         <thead>
@@ -2916,7 +2934,7 @@
             <div class="section" style="border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
                 <div class="section-title">Informações Adicionais e Envio</div>
                 <div class="grid grid-2">
-                    <div class="form-group"><label>Observação da Operação (Opcional)</label><textarea id="observacao"
+                    <div class="form-group"><label id="observacao-label">Observação da Operação (Opcional)</label><textarea id="observacao"
                             rows="4" placeholder="Informações complementares do campo..."></textarea></div>
                     <div class="form-group" style="gap: 1rem;">
                         <div><label>Solicitante Logado</label><input type="text" id="solicitante-display" readonly
@@ -3145,6 +3163,9 @@
                     dbInsumos = res.dados.insumos || [];
                     dbEquipamentos = res.dados.equipamentos || [];
                     dbOperacoes = res.dados.operacoes || [];
+                    // regras: null = o servidor não conseguiu ler agora; fica a última que o celular já tinha
+                    if (res.dados.regras !== null) dbRegras = lerRegras(res.dados.regras);
+                    res.dados.regras = dbRegras;
                     localStorage.setItem('db_offline_master', JSON.stringify(res.dados));
                     const dataStr = new Date().toLocaleString('pt-BR');
                     localStorage.setItem('db_offline_timestamp', dataStr);
@@ -3157,6 +3178,23 @@
             }
         }
 
+        // Regras da abertura de OS (Configurações do portal). Servidor antigo / sem regras = como sempre foi
+        const REGRAS_PADRAO = {
+            obrigatorios: {
+                justificativa: true, pea: false, fazenda: true, talhoes: true, data: true, centro_custo: true,
+                operacao: true, equipamentos: true, insumos: true, dose: false, observacao: false
+            },
+            vazao: []
+        };
+        let dbRegras = REGRAS_PADRAO;
+        function lerRegras(regras) {
+            if (!regras) return REGRAS_PADRAO;
+            return {
+                obrigatorios: { ...REGRAS_PADRAO.obrigatorios, ...(regras.obrigatorios || {}) },
+                vazao: (regras.vazao || []).map(c => String(c).trim())
+            };
+        }
+
         async function carregarDadosIniciais() {
             const cached = localStorage.getItem('db_offline_master');
             if (cached) {
@@ -3166,6 +3204,7 @@
                     dbInsumos = dados.insumos || [];
                     dbEquipamentos = dados.equipamentos || [];
                     dbOperacoes = dados.operacoes || [];
+                    dbRegras = lerRegras(dados.regras);
                     popularCentrosDeCusto();
                 } catch (e) { }
             }
@@ -3426,8 +3465,8 @@
         // O bloco da esquerda dos cartões: título (nº da OS ou etiqueta), fazenda e operação
         function identidade(titulo, r, detalhe) {
             return `<div class="mos-id">${titulo}
-                <span class="mos-faz"><small>${esc(r.fa_codigo)} ·</small> ${esc(r.descricao_fazenda)}</span>
-                <span class="mos-op">${esc(r.operacao)}${detalhe ? ' · ' + detalhe : ''}</span></div>`;
+                <span class="mos-faz">${r.fa_codigo || r.descricao_fazenda ? `<small>${esc(r.fa_codigo)} ·</small> ${esc(r.descricao_fazenda)}` : 'Sem fazenda'}</span>
+                <span class="mos-op">${esc(r.operacao || 'Sem operação')}${detalhe ? ' · ' + detalhe : ''}</span></div>`;
         }
 
         // "Abertura de 30/10" ou "Apontamento · OS 11121"
@@ -3612,27 +3651,42 @@
             modoOperacaoSelecionado = (osObj.tipo_registro === 'LANCAMENTO') ? 'LANCAMENTO' : 'APONTAMENTO';
             areaProgramada = {};
             mostrarStatusProgramacao(osObj.programacao);
+            // Corrigindo: reenvia com a resposta e a justificativa que ela já tinha
+            programacaoStatus = osObj.programacao || 'SIM';
+            carreadorTexto = osObj.carreador || '';
 
             document.getElementById('os-codigo-temp-atual').value = osObj.codigoTemp;
             document.getElementById('os-origem-id').value = osObj.tipo_registro === 'LANCAMENTO' ? '' : (osObj.os_origem || '');   // abertura não tem OS de origem
             document.getElementById('pea-input').value = osObj.pea || "";
             marcarPEA(isRejeitada && modoOperacaoSelecionado === 'APONTAMENTO'
                 && apontamentosDaOS(osObj.os_origem, osObj.codigoTemp).length === 0);
-            document.getElementById('fundo-input').value = `${osObj.fa_codigo} - ${osObj.descricao_fazenda}`;
+            if (modoOperacaoSelecionado === 'LANCAMENTO') aplicarRegrasDaAbertura(!isRejeitada);
+            else marcarOpcionais(false);
+            document.getElementById('vazao-input').value = vazaoNaTela(osObj.vazao);
+            document.getElementById('fundo-input').value = [osObj.fa_codigo, osObj.descricao_fazenda].filter(Boolean).join(' - ');
             document.getElementById('tipo-fazenda').value = osObj.tipo_fazenda || "";
-            fazendaSelecionada = dbFazendas.find(f => String(f.codigo).trim() === String(osObj.fa_codigo).trim());
+            const codigoDaFazenda = String(osObj.fa_codigo ?? '').trim();   // pode vir vazio (fazenda opcional)
+            fazendaSelecionada = (codigoDaFazenda && dbFazendas.find(f => String(f.codigo).trim() === codigoDaFazenda)) || null;
+            if (!fazendaSelecionada) talhoesAtivos = [];   // sem fazenda não há talhão (não deixa os da OS vista antes)
 
-            document.getElementById('centro-custo').value = osObj.centro_custo;
-            document.getElementById('operacao').innerHTML = `<option value="${esc(osObj.operacao)}">${esc(osObj.operacao)}</option>`;
+            document.getElementById('centro-custo').value = osObj.centro_custo || '';
+            if (osObj.operacao) {
+                document.getElementById('operacao').innerHTML = `<option value="${esc(osObj.operacao)}">${esc(osObj.operacao)}</option>`;
+            } else {
+                carregarOperacoesDoCC();   // chegou sem operação: mostra a lista, para dar para escolher
+            }
             atualizarSecaoInsumos();
             document.getElementById('observacao').value = osObj.observacao || "";
 
             if (osObj.data_prevista_inicio) {
                 flatpickrInstancia.setDate([osObj.data_prevista_inicio, osObj.data_prevista_fim || osObj.data_prevista_inicio]);
+            } else {
+                flatpickrInstancia.clear();   // sem data (não deixa a da OS vista antes)
             }
 
             document.getElementById('talhoes-range-input').value = osObj.talhoes ? osObj.talhoes.split(',').map(t => t.split(':')[0].trim()).join(', ') : "";
             processarEntradaTalhoes();
+            if (!fazendaSelecionada) recalcularAreasE6666();   // redesenha vazio
 
             equipamentosSelecionados = [];
             (osObj.equipamentos || "").split(',').forEach(eStr => {
@@ -3858,6 +3912,10 @@
             abertaPelaLista = false;
             carreadorAjustado = null;   // o carreador começa proporcional
             marcarPEA(false);           // o PEA começa opcional (o apontamento decide depois)
+            document.getElementById('vazao-input').value = '';
+            document.getElementById('observacao-label').innerText = 'Observação da Operação (Opcional)';
+            marcarOpcionais(false);     // "(Opcional)" só aparece na abertura
+            document.getElementById('box-vazao').style.display = 'none';
             setFormFieldsDisabled(false);
             document.getElementById('view-mode-banner').style.display = 'none';
             document.getElementById('box-actions-lancar').style.display = 'flex';
@@ -4170,8 +4228,9 @@
             const textoParcial = parciais.map(x => `<div class="prog-parcial">${icone('info')} Talhão ${esc(x.t.talhao)}: ${ha(x.aberta)} ha já ${x.aberta === 1 ? 'aberto' : 'abertos'} por ${esc(x.quem)} · faltam ${ha(x.falta)} ha</div>`).join('');
             return `<div class="prog-card pc${feita ? ' pc-feita' : ''}">
                 <div class="pc-topo">
-                    <span class="pc-seq">${o.seq}ª</span>
+                    ${o.seq ? `<span class="pc-seq">${o.seq}ª</span>` : ''}
                     <div class="pc-id">
+                        ${seloDoPrograma(o)}
                         <div class="prog-op">${esc(o.operacao)} - ${esc(o.descricao)}</div>
                         <div class="prog-faz">${esc(o.fazenda)}</div>
                         <div class="prog-cc">F.A ${esc(o.fa)} · ${esc(cc ? cc.centroCusto : 'CC ' + o.centroCusto)}</div>
@@ -4189,6 +4248,23 @@
                 ${fechados.length ? `<div class="prog-aberta">${icone('check')} ${textoAberta} por ${quem}</div>` : ''}
                 <button type="button" class="btn ${feita ? 'btn-secondary' : 'btn-primary'}" onclick="verProgramada(${i})">${feita ? 'Ver ordem' : 'VER ORDEM COMPLETA'}</button>
             </div>`;
+        }
+
+        // ---------- Programa da ordem (14/12): TRATOS, AEREA ou FERTIRRIGACAO ----------
+        // Tratos fica como sempre foi (sem selo). Aérea e fertirrigação ganham um selo no cartão,
+        // para o líder saber de qual programação veio. A aérea não tem sequência: sem o "Nª".
+        const NOMES_DOS_PROGRAMAS = { AEREA: 'AÉREA', FERTIRRIGACAO: 'FERTIRRIGAÇÃO' };
+
+        function seloDoPrograma(o) {
+            const nome = NOMES_DOS_PROGRAMAS[o.programa];
+            return nome ? `<span class="pc-programa">${nome}</span>` : '';
+        }
+
+        // "3ª da programação" · "Programação AÉREA" · "3ª da programação AÉREA"
+        function textoDaSequencia(o) {
+            const nome = NOMES_DOS_PROGRAMAS[o.programa];
+            if (!o.seq) return nome ? `Programação ${nome}` : 'Da programação';
+            return `${o.seq}ª da programação${nome ? ' ' + nome : ''}`;
         }
 
         // ---------- VER ORDEM COMPLETA: tudo o que vai para a OS, antes de abrir ----------
@@ -4247,7 +4323,7 @@
             }).join('') : '<p class="prog-cinza">Sem equipamento na programação</p>';
 
             document.getElementById('prog-detalhe').innerHTML = `
-                <div class="prog-det-seq">${o.seq}ª da programação</div>
+                <div class="prog-det-seq">${textoDaSequencia(o)}</div>
                 <div class="prog-det-faz">${esc(o.fazenda)}</div>
                 <div class="prog-det-dados">
                     <div><span>F.A</span><b>${esc(o.fa)}${faz ? ' · ' + (parseInt(faz.codigo, 10) < 300000 ? 'PRÓPRIA' : 'FORNECEDORES') : ''}</b></div>
@@ -4380,13 +4456,17 @@
         function mostrarJustificativa() {
             document.getElementById('prog-btns').style.display = 'none';
             document.getElementById('justificativa-box').style.display = 'block';
+            document.getElementById('justificativa-label').innerText =
+                `Informe a Justificativa (${dbRegras.obrigatorios.justificativa ? 'Obrigatório' : 'Opcional'}):`;
         }
 
         function respostaProgramacao(resp) {
             if (resp === 'NÃO') {
                 const txt = document.getElementById('justificativa-texto').value.trim();
-                if (!txt) { alert("JUSTIFICATIVA OBRIGATÓRIA!"); return; }
+                if (!txt && dbRegras.obrigatorios.justificativa) { alert("JUSTIFICATIVA OBRIGATÓRIA!"); return; }
                 carreadorTexto = txt;
+            } else {
+                carreadorTexto = '';   // SIM não tem justificativa (não leva a da abertura anterior)
             }
             programacaoStatus = resp;
             areaProgramada = {};   // ABRIR ESTA OS preenche de novo logo depois
@@ -4401,10 +4481,12 @@
             document.getElementById('os-form').reset();
             document.getElementById('produtos-tbody').innerHTML = '';
             equipamentosSelecionados = []; renderizerEquipamentos();
+            fazendaSelecionada = null;   // formulário em branco: não fica a fazenda da OS anterior
             talhoesAtivos = []; renderizerTalhoesSelecionados();
             mostrarAvisoTalhoes('');
             flatpickrInstancia.clear();
             adicionarLinhaProduto();
+            aplicarRegrasDaAbertura();
             atualizarSecaoInsumos();
 
             document.getElementById('solicitante-display').value = solicitanteLimpoDisplay;
@@ -4435,18 +4517,22 @@
             const totalProgramado = programadas.reduce((s, a) => s + a, 0);
             const diferente = programadas.length && talhoesAtivos.length && Math.abs(area - totalProgramado) > 0.005;
 
+            // [nome, texto, laranja, campo nas Configurações (para saber se o vazio é falta ou é opcional)]
             const linhas = [
-                ['Fazenda', fazendaSelecionada ? valor('fundo-input') : ''],
-                ['Talhões', talhoesAtivos.map(t => t.num.includes('Rateio') ? '6666' : t.num).join(', ')],
-                ['Área', talhoesAtivos.length ? `${ha(area)} ha` : '', diferente],
+                ['Fazenda', fazendaSelecionada ? valor('fundo-input') : '', false, 'fazenda'],
+                ['Talhões', talhoesAtivos.map(t => t.num.includes('Rateio') ? '6666' : t.num).join(', '), false, 'talhoes'],
+                ['Área', talhoesAtivos.length ? `${ha(area)} ha` : '', diferente, 'talhoes'],
                 ...(programadas.length ? [['Programado', `${ha(totalProgramado)} ha`, diferente]] : []),
-                ['Execução', datas.length === 2 ? `${dia(datas[0])} a ${dia(datas[1])}` : (datas.length ? dia(datas[0]) : '')],
-                ['Operação', valor('operacao')],
-                ['Insumos', !operacaoUsaInsumo() ? 'não usa' : (insumos ? `${insumos} ${insumos === 1 ? 'insumo' : 'insumos'}` : '')],
+                ['Execução', datas.length === 2 ? `${dia(datas[0])} a ${dia(datas[1])}` : (datas.length ? dia(datas[0]) : ''), false, 'data'],
+                ['Operação', valor('operacao'), false, 'operacao'],
+                ...(operacaoPedeVazao() ? [['Vazão', lerVazao() > 0 ? `${lerVazao().toLocaleString('pt-BR', { maximumFractionDigits: 2 })} L/ha` : '']] : []),
+                ['Insumos', !operacaoUsaInsumo() ? 'não usa' : (insumos ? `${insumos} ${insumos === 1 ? 'insumo' : 'insumos'}` : ''), false, 'insumos'],
             ];
             caixa.innerHTML = `<h4>${icone('clipboard-check')} Confira antes de enviar</h4>`
-                + linhas.map(([nome, texto, laranja]) =>
-                    `<div><span>${nome}</span><strong class="${!texto || laranja ? 'falta' : ''}">${texto ? esc(texto) : 'falta preencher'}</strong></div>`).join('')
+                + linhas.map(([nome, texto, laranja, campo]) => {
+                    const opcional = !texto && campo && !campoExigido(campo);
+                    return `<div><span>${nome}</span><strong class="${(!texto && !opcional) || laranja ? 'falta' : ''}">${texto ? esc(texto) : (opcional ? 'em branco (opcional)' : 'falta preencher')}</strong></div>`;
+                }).join('')
                 + (diferente ? `<p class="conf-aviso">${icone('triangle-alert')} A área está diferente da programação. Se foi de propósito, explique na Observação.</p>` : '');
             caixa.style.display = 'block';
         }
@@ -4471,7 +4557,16 @@
         inputFundo.oninput = function () {
             if (modoVisualizacao) return;
             const val = this.value.toLowerCase(); listFundo.innerHTML = '';
-            if (!val) { listFundo.style.display = 'none'; return; }
+            if (!val) {
+                listFundo.style.display = 'none';
+                if (modoOperacaoSelecionado === 'LANCAMENTO') {   // apagou a fazenda: os talhões dela saem junto
+                    fazendaSelecionada = null;
+                    document.getElementById('tipo-fazenda').value = '';
+                    talhoesAtivos = [];
+                    recalcularAreasE6666();
+                }
+                return;
+            }
             dbFazendas.filter(f => f.descricao.toLowerCase().includes(val)).forEach(f => {
                 const div = document.createElement('div'); div.className = 'autocomplete-item';
                 div.innerHTML = `<strong>${f.codigo}</strong> - ${f.nome}`;
@@ -4912,21 +5007,40 @@
         async function enviarDados() {
             if (modoVisualizacao) return;
 
+            const abertura = modoOperacaoSelecionado === 'LANCAMENTO';
             const pea = document.getElementById('pea-input').value.trim();
             if (peaObrigatorio && !pea) {
-                alert("FALTAM DADOS: É o 1º apontamento desta OS. Digite o número do PEA.");
+                alert(abertura
+                    ? "FALTAM DADOS: Digite o número do PEA. Ele é obrigatório na abertura de OS."
+                    : "FALTAM DADOS: É o 1º apontamento desta OS. Digite o número do PEA.");
                 document.getElementById('pea-input').focus();
                 return;
             }
 
-            if (!fazendaSelecionada) { alert("FALTAM DADOS: Selecione a Fazenda/Fundo Agrícola."); return; }
-            if (talhoesAtivos.length === 0) { alert("FALTAM DADOS: Digite os Talhões."); return; }
+            // campoExigido: no apontamento é sempre obrigatório; na abertura, conforme as Configurações do portal.
+            // Opcional pode ficar vazio, mas o que foi escrito pela metade (fazenda ou talhão que não existe) não passa.
+            if (!fazendaSelecionada && (campoExigido('fazenda') || inputFundo.value.trim())) {
+                alert(inputFundo.value.trim()
+                    ? "FALTAM DADOS: Escolha a Fazenda na lista que aparece embaixo do campo."
+                    : "FALTAM DADOS: Selecione a Fazenda/Fundo Agrícola.");
+                return;
+            }
+            if (talhoesAtivos.length === 0 && (campoExigido('talhoes') || inputRangeTalhoes.value.trim())) {
+                alert(!fazendaSelecionada
+                    ? "FALTAM DADOS: Selecione a Fazenda para escolher os Talhões."
+                    : (inputRangeTalhoes.value.trim() ? "FALTAM DADOS: Nenhum dos talhões digitados existe nesta fazenda. Confira os Talhões." : "FALTAM DADOS: Digite os Talhões."));
+                return;
+            }
 
             const selectedDates = flatpickrInstancia.selectedDates;
-            if (selectedDates.length === 0) { alert("FALTAM DADOS: Selecione a Data de Execução."); return; }
+            if (selectedDates.length === 0 && campoExigido('data')) { alert("FALTAM DADOS: Selecione a Data de Execução."); return; }
 
             const ccVal = document.getElementById('centro-custo').value, opVal = document.getElementById('operacao').value;
-            if (!ccVal || !opVal) { alert("FALTAM DADOS: Selecione o Centro de Custo e Operação."); return; }
+            if (!ccVal && campoExigido('centro_custo')) { alert("FALTAM DADOS: Selecione o Centro de Custo."); return; }
+            if (!opVal && campoExigido('operacao')) {
+                alert(ccVal ? "FALTAM DADOS: Selecione a Operação." : "FALTAM DADOS: Selecione o Centro de Custo e a Operação.");
+                return;
+            }
 
             // Centro de custo que usa a lista: OS programada sai da lista (ABRIR ESTA OS).
             // Aberta à mão nesse centro de custo é quebra de programação: NÃO com a justificativa.
@@ -4937,7 +5051,22 @@
                     + 'Se ela não está na lista, volte, responda NÃO e escreva a justificativa.');
                 return;
             }
-            if (equipamentosSelecionados.length === 0) { alert("FALTAM DADOS: Adicione ao menos um Equipamento."); return; }
+            const textoVazao = abertura ? document.getElementById('vazao-input').value.trim() : '';
+            const vazao = textoVazao ? lerVazao() : '';
+            if (operacaoPedeVazao() && !textoVazao) {
+                alert("FALTAM DADOS: Esta operação pede a vazão. Digite a vazão (L/ha).");
+                document.getElementById('vazao-input').focus();
+                return;
+            }
+            if (textoVazao && !(vazao > 0)) {
+                alert("A vazão precisa ser um número maior que zero (L/ha), ou ficar vazia.");
+                document.getElementById('vazao-input').focus();
+                return;
+            }
+            // Equipamentos: no apontamento sempre; na abertura, conforme as Configurações
+            if (equipamentosSelecionados.length === 0 && campoExigido('equipamentos')) {
+                alert("FALTAM DADOS: Adicione ao menos um Equipamento."); return;
+            }
 
             const usaInsumo = operacaoUsaInsumo();
             let temInsumo = false;
@@ -4954,7 +5083,25 @@
                     });
                 }
             });
-            if (usaInsumo && !temInsumo) { alert("FALTAM DADOS: Adicione ao menos 1 insumo."); return; }
+            // Abertura sem operação (opcional): não dá para saber se ela usa insumo, então não cobra
+            if (usaInsumo && !temInsumo && campoExigido('insumos') && (!abertura || opVal)) {
+                alert("FALTAM DADOS: Adicione ao menos 1 insumo."); return;
+            }
+            if (abertura && dbRegras.obrigatorios.dose) {
+                const semDose = produtosEnvio.find(x => !(parseFloat(x.dose) > 0));
+                if (semDose) {
+                    alert(`FALTAM DADOS: Digite a dosagem do insumo ${semDose.cod} - ${semDose.desc}.`);
+                    const linha = [...document.querySelectorAll('#produtos-tbody tr')].find(tr => tr.querySelector('.prod-cod').value === semDose.cod);
+                    if (linha) linha.querySelector('.prod-dose').focus();
+                    return;
+                }
+            }
+
+            if (abertura && dbRegras.obrigatorios.observacao && !document.getElementById('observacao').value.trim()) {
+                alert("FALTAM DADOS: Escreva a observação. Ela é obrigatória na abertura de OS.");
+                document.getElementById('observacao').focus();
+                return;
+            }
 
             const stringEquipamentosFormatados = equipamentosSelecionados.map(e => e.colB ? `${e.nome} [${e.colB}]` : e.nome).join(', ');
             const dtStart = selectedDates[0] ? selectedDates[0].toISOString().split('T')[0] : "";
@@ -4987,7 +5134,8 @@
                 data_solicitacao: document.getElementById('data-solicitacao-display').value,
                 solicitante_cracha: solicitanteCracha, solicitante_nome: solicitanteNome,
                 tipo_fazenda: document.getElementById('tipo-fazenda').value,
-                fa_codigo: fazendaSelecionada.codigo, descricao_fazenda: fazendaSelecionada.nome,
+                fa_codigo: fazendaSelecionada ? fazendaSelecionada.codigo : '',
+                descricao_fazenda: fazendaSelecionada ? fazendaSelecionada.nome : '',
                 centro_custo: ccVal, operacao: opVal,
                 data_prevista_inicio: dtStart, data_prevista_fim: dtEnd,
                 observacao: document.getElementById('observacao').value,
@@ -4995,7 +5143,8 @@
                 area_total: document.getElementById('area-total').value,
                 talhoes: talhoesAtivos.map(t => `${t.num}:${t.areaParcial.toFixed(2)}ha`).join(', '),
                 frota: stringEquipamentosFormatados,
-                produtos: produtosEnvio
+                produtos: produtosEnvio,
+                vazao: modoEfetivo === 'LANCAMENTO' ? vazao : ''   // L/ha; '' = sem vazão
             };
 
             const btn = document.getElementById('btn-submit'), loader = document.getElementById('submit-loader');
@@ -5043,7 +5192,7 @@
                     const res = await (await fetch(APPSCRIPT_URL, { method: 'POST', body: JSON.stringify(item) })).json();
                     if (res.recusada) {
                         // O servidor recusou de vez (ex.: OS encerrada): tentar de novo não adianta, então sai da fila
-                        recusadas.push(`• ${item.fa_codigo} - ${item.descricao_fazenda} (${item.operacao}): ${res.error}`);
+                        recusadas.push(`• ${[item.fa_codigo, item.descricao_fazenda].filter(Boolean).join(' - ') || 'Sem fazenda'} (${item.operacao || 'sem operação'}): ${res.error}`);
                     } else if (!res.success) {
                         item.status_aprovacao = '⚠️ OS NÃO SINCRONIZADA';
                         novaFila.push(item);
@@ -5081,12 +5230,14 @@
                 TITULOS[p.status_aprovacao] || '*ORDEM DE SERVIÇO*',
                 `_${TIPOS[p.tipo_registro] || p.tipo_registro} · ${numero}_`,
                 '',
-                `*${p.fa_codigo} · ${p.descricao_fazenda}*`,
-                `*Área:* ${numeroBR(p.area_total, 2)} ha`,
-                `*Talhões:* ${talhoesLegiveis(p.talhoes)}`,
+                p.fa_codigo || p.descricao_fazenda ? `*${p.fa_codigo} · ${p.descricao_fazenda}*` : '*Fazenda não informada*',
+                `*Área:* ${p.tipo_registro === 'LANCAMENTO' && !talhoesLegiveis(p.talhoes) ? 'não informada' : numeroBR(p.area_total, 2) + ' ha'}`,
+                `*Talhões:* ${talhoesLegiveis(p.talhoes) || (p.tipo_registro === 'LANCAMENTO' ? 'não informados' : '')}`,
                 '',
-                `*Operação:* ${p.operacao}`
+                `*Operação:* ${p.operacao || 'não informada'}`
             ];
+            const vazao = parseFloat(String(p.vazao ?? '').replace(',', '.'));
+            if (vazao > 0) linhas.push(`*Vazão:* ${vazao.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} L/ha`);
 
             const insumos = (p.produtos || []).filter(prod => prod.cod && prod.cod !== '-');
             if (insumos.length) {
@@ -5343,17 +5494,80 @@
 
         function atualizarSecaoInsumos() {
             document.getElementById('secao-insumos').style.display = operacaoUsaInsumo() ? 'block' : 'none';
+            atualizarVazao();
+        }
+
+        // ---------- Regras da abertura de OS (Configurações do portal) ----------
+        // A operação pede vazão? (só na abertura; "1046-1 APLIC MEC HERB PRE" → "1046")
+        function operacaoPedeVazao() {
+            if (modoOperacaoSelecionado !== 'LANCAMENTO') return false;
+            const codigo = (String(document.getElementById('operacao').value || '').trim().match(/^(\d+)/) || [])[1];
+            return !!codigo && dbRegras.vazao.includes(codigo);
+        }
+
+        // O campo aparece quando a operação pede, ou quando a OS já veio com vazão (ver / corrigir)
+        function atualizarVazao() {
+            const pede = operacaoPedeVazao();
+            const temValor = document.getElementById('vazao-input').value.trim() !== '';
+            document.getElementById('box-vazao').style.display = (pede || temValor) ? 'block' : 'none';
+            document.getElementById('vazao-label').innerText = pede ? 'Vazão (L/ha) - Obrigatório' : 'Vazão (L/ha) - Opcional';
+        }
+
+        // Trocou a operação à mão: se a nova não pede vazão, o que foi digitado sai
+        function trocouOperacao() {
+            if (!operacaoPedeVazao()) document.getElementById('vazao-input').value = '';
+            atualizarSecaoInsumos();
+        }
+
+        // O campo tem que ser preenchido? No apontamento sempre (como era); na abertura, conforme as Configurações
+        function campoExigido(id) {
+            return modoOperacaoSelecionado !== 'LANCAMENTO' || !!dbRegras.obrigatorios[id];
+        }
+
+        // Escreve "(Opcional)" no rótulo dos campos que a abertura pode deixar em branco (ligado = false tira de todos)
+        function marcarOpcionais(ligado) {
+            document.querySelectorAll('#os-form [data-campo]').forEach(rotulo => {
+                if (!rotulo.dataset.texto) rotulo.dataset.texto = rotulo.textContent.trim();   // o texto original
+                rotulo.textContent = rotulo.dataset.texto + (ligado && !campoExigido(rotulo.dataset.campo) ? ' (Opcional)' : '');
+            });
+        }
+
+        // Rótulos da abertura: o que é obrigatório ou opcional conforme as Configurações
+        function aplicarRegrasDaAbertura(soVer = false) {
+            const obr = dbRegras.obrigatorios;
+            marcarOpcionais(!soVer);
+            if (!soVer) marcarPEA(!!obr.pea);
+            document.getElementById('observacao-label').innerText = obr.observacao && !soVer
+                ? 'Observação da Operação (Obrigatório)'
+                : 'Observação da Operação (Opcional)';
+        }
+
+        // 150.5 → "150,5" (vazio fica vazio)
+        function vazaoNaTela(valor) {
+            return valor === undefined || valor === null ? '' : String(valor).trim().replace('.', ',');
+        }
+
+        // "150,5" → 150.5 ('' quando não é número)
+        function lerVazao() {
+            const n = parseFloat(document.getElementById('vazao-input').value.trim().replace(',', '.'));
+            return isNaN(n) ? '' : n;
         }
 
         function popularCentrosDeCusto() {
             const s = document.getElementById('centro-custo'); s.innerHTML = '<option value="">Selecione...</option>';
             [...new Set(dbOperacoes.map(o => o.centroCusto))].filter(Boolean).sort(ordenarTexto).forEach(cc => s.innerHTML += `<option value="${cc}">${cc}</option>`);
             s.onchange = function () {
-                const s2 = document.getElementById('operacao'); s2.innerHTML = '<option value="">Selecione...</option>';
-                [...new Set(dbOperacoes.filter(o => o.centroCusto === this.value).map(o => o.operacao))].filter(Boolean).sort(ordenarTexto).forEach(op => s2.innerHTML += `<option value="${op}">${op}</option>`);
-                atualizarSecaoInsumos();
+                carregarOperacoesDoCC();
+                trocouOperacao();
             };
-            document.getElementById('operacao').onchange = atualizarSecaoInsumos;
+            document.getElementById('operacao').onchange = trocouOperacao;
+        }
+
+        // Enche a lista de operações com as do centro de custo escolhido
+        function carregarOperacoesDoCC() {
+            const cc = document.getElementById('centro-custo').value;
+            const s2 = document.getElementById('operacao'); s2.innerHTML = '<option value="">Selecione...</option>';
+            [...new Set(dbOperacoes.filter(o => o.centroCusto === cc).map(o => o.operacao))].filter(Boolean).sort(ordenarTexto).forEach(op => s2.innerHTML += `<option value="${op}">${op}</option>`);
         }
     </script>
     <script src="admin.js?v=3"></script>
