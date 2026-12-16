@@ -18,7 +18,7 @@
             --text-main: #f4f4f5;
             --text-muted: #a1a1aa;
             --accent: #06b6d4;
-            --accent-hover: #0891b2;
+            --accent-ho: #0891b2;
             --accent-glow: rgba(6, 182, 212, 0.25);
             --danger: #ef4444;
             --warning: #f59e0b;
@@ -4246,7 +4246,7 @@
                 ${colhendo.length ? `<div class="prog-colheita">${icone('wheat')} ${colhendo.length > 1 ? 'Talhões' : 'Talhão'} ${colhendo.map(x => esc(x.t.talhao)).join(', ')}: ${esc(textoDoStatus(colhendo[0].t.status))}</div>` : ''}
                 ${textoParcial}
                 ${fechados.length ? `<div class="prog-aberta">${icone('check')} ${textoAberta} por ${quem}</div>` : ''}
-                <button type="button" class="btn ${feita ? 'btn-secondary' : 'btn-primary'}" onclick="verProgramada(${i})">${feita ? 'Ver ordem' : 'VER ORDEM COMPLETA'}</button>
+                <button type="button" class="btn ${feita ? 'btn-secondary' : 'btn-primary'}" onclick="verProgramada(${i})">${feita ? 'Ver pré ordem' : 'VER DETALHES DA PRÉ ORDEM'}</button>
             </div>`;
         }
 
